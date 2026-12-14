@@ -18,9 +18,19 @@ jobs:
           dotnet-version: 8.0.x
       - name: Publish self-contained single-file executable
         run: dotnet publish VirtualKeyboardPro.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        run: iscc installer.iss
       - uses: actions/upload-artifact@v4
         with:
-          name: VirtualKeyboardPro-Windows-x64
+          name: VirtualKeyboardPro-Windows-Installer
+          path: installer-output/VirtualKeyboardPro-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VirtualKeyboardPro-Windows-Portable
           path: publish/VirtualKeyboardPro.exe
           if-no-files-found: error
           retention-days: 14
