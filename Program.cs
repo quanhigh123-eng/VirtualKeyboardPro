@@ -94,9 +94,9 @@ internal sealed class KeyboardForm : Form
         Controls.Add(body); Controls.Add(settings); Controls.Add(footer); Controls.Add(header);
 
         var menu = new ContextMenuStrip();
+        tray = new NotifyIcon { Text = "Virtual Keyboard Pro", Icon = SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
         menu.Items.Add("Open keyboard", null, (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
         menu.Items.Add("Exit", null, (_, _) => { tray.Visible = false; Application.Exit(); });
-        tray = new NotifyIcon { Text = "Virtual Keyboard Pro", Icon = SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
 
         targetTimer = new System.Windows.Forms.Timer { Interval = 150 };
