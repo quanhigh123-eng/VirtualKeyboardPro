@@ -35,29 +35,30 @@ internal sealed class KeyboardForm : Form
     private IntPtr targetWindow;
     private bool upperCase;
     private readonly FlowLayoutPanel keys = new() { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true, Padding = new Padding(5) };
-    private readonly Label status = new() { AutoSize = true, Text = "Ready — select a text field, then click a key.", ForeColor = Color.DimGray };
+    private readonly Label status = new() { AutoSize = true, Text = "🐾 Ready — choose a text field, then tap a key!", ForeColor = Color.FromArgb(126, 45, 83) };
 
     public KeyboardForm()
     {
         Text = "Virtual Keyboard Pro";
         Width = 410; Height = 590; MinimumSize = new Size(340, 420);
         StartPosition = FormStartPosition.CenterScreen;
-        TopMost = true; BackColor = Color.FromArgb(245, 247, 250);
+        TopMost = true; BackColor = Color.FromArgb(255, 237, 245);
         Font = new Font("Segoe UI", 9F);
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 42, Padding = new Padding(10, 8, 8, 4) };
-        header.Controls.Add(new Label { Text = "Virtual Keyboard Pro", AutoSize = true, Font = new Font("Segoe UI Semibold", 11F) });
-        var pin = new CheckBox { Text = "Always on top", Checked = true, AutoSize = true, Dock = DockStyle.Right };
+        var header = new Panel { Dock = DockStyle.Top, Height = 58, Padding = new Padding(10, 7, 8, 4), BackColor = Color.FromArgb(255, 205, 224) };
+        header.Controls.Add(new Label { Text = "🐱 Virtual Keyboard Pro", AutoSize = true, Font = new Font("Segoe UI Semibold", 11F), ForeColor = Color.FromArgb(126, 45, 83) });
+        header.Controls.Add(new Label { Text = "ฅ^•ﻌ•^ฅ   meow mode activated", AutoSize = true, Location = new Point(12, 31), Font = new Font("Segoe UI", 8F), ForeColor = Color.FromArgb(153, 76, 111) });
+        var pin = new CheckBox { Text = "Always on top", Checked = true, AutoSize = true, Dock = DockStyle.Right, ForeColor = Color.FromArgb(126, 45, 83) };
         pin.CheckedChanged += (_, _) => TopMost = pin.Checked;
         header.Controls.Add(pin);
 
-        var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(6), WrapContents = false };
+        var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(6), WrapContents = false, BackColor = Color.FromArgb(255, 220, 234) };
         AddAction(footer, "⌫ Backspace", () => SendVirtualKey(0x08));
         AddAction(footer, "Space", () => SendText(" "));
         AddAction(footer, "Enter", () => SendVirtualKey(0x0D));
         AddAction(footer, upperCase ? "ABC" : "abc", () => { upperCase = !upperCase; RebuildKeys(); });
 
-        var settings = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38, Padding = new Padding(8, 3, 4, 2), WrapContents = false };
+        var settings = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 38, Padding = new Padding(8, 3, 4, 2), WrapContents = false, BackColor = Color.FromArgb(255, 228, 239) };
         var startup = new CheckBox { Text = "Start with Windows", AutoSize = true, Checked = IsStartupEnabled() };
         startup.CheckedChanged += (_, _) => SetStartup(startup.Checked);
         settings.Controls.Add(startup);
@@ -65,11 +66,11 @@ internal sealed class KeyboardForm : Form
         hide.Click += (_, _) => Hide();
         settings.Controls.Add(hide);
 
-        var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(5) };
+        var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(5), BackColor = Color.FromArgb(255, 237, 245) };
         body.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
         body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         body.RowStyles.Add(new RowStyle(SizeType.Absolute, 23));
-        body.Controls.Add(new Label { Text = "Vietnamese characters  •  Letters  •  Symbols", ForeColor = Color.DimGray, AutoSize = true }, 0, 0);
+        body.Controls.Add(new Label { Text = "🎀 Vietnamese characters  •  Letters  •  Symbols  •  🐾", ForeColor = Color.FromArgb(153, 76, 111), AutoSize = true }, 0, 0);
         body.Controls.Add(keys, 0, 1);
         body.Controls.Add(status, 0, 2);
 
@@ -118,15 +119,19 @@ internal sealed class KeyboardForm : Form
 
     private void AddKey(string value, int width, int height)
     {
-        var button = new Button { Text = value, Width = width, Height = height, Margin = new Padding(2), FlatStyle = FlatStyle.Flat, BackColor = Color.White, Font = new Font("Segoe UI", 10F), TabStop = false };
-        button.FlatAppearance.BorderColor = Color.FromArgb(215, 220, 228);
+        var button = new Button { Text = value, Width = width, Height = height, Margin = new Padding(2), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 250, 253), ForeColor = Color.FromArgb(126, 45, 83), Font = new Font("Segoe UI", 10F), TabStop = false };
+        button.FlatAppearance.BorderColor = Color.FromArgb(244, 169, 199);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 215, 231);
+        button.FlatAppearance.MouseDownBackColor = Color.FromArgb(250, 187, 214);
         button.Click += (_, _) => SendText(value);
         keys.Controls.Add(button);
     }
 
     private static void AddAction(FlowLayoutPanel panel, string text, Action action)
     {
-        var button = new Button { Text = text, AutoSize = true, Height = 32, FlatStyle = FlatStyle.Flat, Margin = new Padding(3) };
+        var button = new Button { Text = text, AutoSize = true, Height = 32, FlatStyle = FlatStyle.Flat, Margin = new Padding(3), BackColor = Color.FromArgb(255, 245, 250), ForeColor = Color.FromArgb(126, 45, 83) };
+        button.FlatAppearance.BorderColor = Color.FromArgb(244, 169, 199);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 215, 231);
         button.Click += (_, _) => action();
         panel.Controls.Add(button);
     }
