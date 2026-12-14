@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
-using System.Drawing.Drawing2D;
 
 namespace VirtualKeyboardPro;
 
@@ -20,7 +19,6 @@ internal sealed class KeyboardForm : Form
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
-    [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
@@ -36,6 +34,7 @@ internal sealed class KeyboardForm : Form
 
     private readonly NotifyIcon tray;
     private readonly System.Windows.Forms.Timer targetTimer;
+    private readonly Font keyFont = new("Segoe UI", 10F);
     private IntPtr targetWindow;
     private bool upperCase;
     private readonly FlowLayoutPanel keys = new() { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true, Padding = new Padding(5) };
@@ -100,7 +99,7 @@ internal sealed class KeyboardForm : Form
         tray = new NotifyIcon { Text = "Virtual Keyboard Pro", Icon = SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
 
-        targetTimer = new System.Windows.Forms.Timer { Interval = 50 };
+        targetTimer = new System.Windows.Forms.Timer { Interval = 150 };
         targetTimer.Tick += (_, _) =>
         {
             var foreground = GetForegroundWindow();
@@ -117,6 +116,7 @@ internal sealed class KeyboardForm : Form
     private void RebuildKeys()
     {
         keys.SuspendLayout();
+        foreach (Control oldKey in keys.Controls) oldKey.Dispose();
         keys.Controls.Clear();
         var alphabet = upperCase ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : "abcdefghijklmnopqrstuvwxyz";
         foreach (var c in alphabet) AddKey(c.ToString(), 39, 38);
@@ -137,7 +137,7 @@ internal sealed class KeyboardForm : Form
 
     private void AddKey(string value, int width, int height)
     {
-        var button = new Button { Text = value, Width = width, Height = height, Margin = new Padding(2), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 250, 253), ForeColor = Color.FromArgb(126, 45, 83), Font = new Font("Segoe UI", 10F), TabStop = false };
+        var button = new Button { Text = value, Width = width, Height = height, Margin = new Padding(2), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(255, 250, 253), ForeColor = Color.FromArgb(126, 45, 83), Font = keyFont, TabStop = false };
         button.FlatAppearance.BorderColor = Color.FromArgb(244, 169, 199);
         button.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 215, 231);
         button.FlatAppearance.MouseDownBackColor = Color.FromArgb(250, 187, 214);
@@ -165,9 +165,8 @@ internal sealed class KeyboardForm : Form
         try
         {
             BringWindowToTop(targetWindow);
-            var focused = SetForegroundWindow(targetWindow);
-            SetFocus(targetWindow);
-            return focused || GetForegroundWindow() == targetWindow;
+            SetForegroundWindow(targetWindow);
+            return GetForegroundWindow() == targetWindow;
         }
         finally
         {
@@ -179,14 +178,15 @@ internal sealed class KeyboardForm : Form
     {
         if (targetWindow == IntPtr.Zero) { status.Text = "Click the target app first, then click a key here."; return; }
         if (!FocusTargetWindow()) { status.Text = "Could not focus the target app. Click its text field, then try again."; return; }
-        var inputs = new List<INPUT>();
-        foreach (char c in value)
+        var inputs = new INPUT[value.Length * 2];
+        for (var i = 0; i < value.Length; i++)
         {
-            inputs.Add(new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wScan = c, dwFlags = KEYEVENTF_UNICODE } } });
-            inputs.Add(new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wScan = c, dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP } } });
+            var codeUnit = value[i];
+            inputs[i * 2] = new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wScan = codeUnit, dwFlags = KEYEVENTF_UNICODE } } };
+            inputs[i * 2 + 1] = new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wScan = codeUnit, dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP } } };
         }
-        var sent = SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>());
-        status.Text = sent == inputs.Count ? "Typed: " + value : "Windows did not accept the input.";
+        var sent = SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        status.Text = sent == inputs.Length ? "Typed: " + value : "Windows accepted only part of the input.";
     }
 
     private void SendVirtualKey(ushort key)
@@ -199,6 +199,19 @@ internal sealed class KeyboardForm : Form
             new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wVk = key, dwFlags = KEYEVENTF_KEYUP } } }
         };
         SendInput(2, inputs, Marshal.SizeOf<INPUT>());
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            targetTimer.Stop();
+            targetTimer.Dispose();
+            tray.Visible = false;
+            tray.Dispose();
+            keyFont.Dispose();
+        }
+        base.Dispose(disposing);
     }
 
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
