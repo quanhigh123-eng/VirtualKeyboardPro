@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using System.Drawing.Drawing2D;
 
 namespace VirtualKeyboardPro;
 
@@ -22,6 +23,9 @@ internal sealed class KeyboardForm : Form
     [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
+    [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
+    [StructLayout(LayoutKind.Sequential)] private struct MARGINS { public int Left, Right, Top, Bottom; }
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
@@ -36,6 +40,20 @@ internal sealed class KeyboardForm : Form
     private bool upperCase;
     private readonly FlowLayoutPanel keys = new() { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true, Padding = new Padding(5) };
     private readonly Label status = new() { AutoSize = true, Text = "🐾 Ready — choose a text field, then tap a key!", ForeColor = Color.FromArgb(126, 45, 83) };
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            int backdrop = 3;
+            int rounded = 2;
+            DwmSetWindowAttribute(Handle, 38, ref backdrop, sizeof(int));
+            DwmSetWindowAttribute(Handle, 33, ref rounded, sizeof(int));
+            var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            DwmExtendFrameIntoClientArea(Handle, ref margins);
+        }
+    }
 
     public KeyboardForm()
     {
@@ -123,6 +141,7 @@ internal sealed class KeyboardForm : Form
         button.FlatAppearance.BorderColor = Color.FromArgb(244, 169, 199);
         button.FlatAppearance.MouseOverBackColor = Color.FromArgb(255, 215, 231);
         button.FlatAppearance.MouseDownBackColor = Color.FromArgb(250, 187, 214);
+        button.FlatAppearance.BorderSize = 1;
         button.Click += (_, _) => SendText(value);
         keys.Controls.Add(button);
     }
