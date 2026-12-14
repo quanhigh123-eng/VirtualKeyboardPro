@@ -17,6 +17,11 @@ internal sealed class KeyboardForm : Form
 {
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+    [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 
@@ -76,11 +81,11 @@ internal sealed class KeyboardForm : Form
         tray = new NotifyIcon { Text = "Virtual Keyboard Pro", Icon = SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
 
-        targetTimer = new System.Windows.Forms.Timer { Interval = 200 };
+        targetTimer = new System.Windows.Forms.Timer { Interval = 50 };
         targetTimer.Tick += (_, _) =>
         {
             var foreground = GetForegroundWindow();
-            if (foreground == IntPtr.Zero || foreground == Handle) return;
+            if (foreground == IntPtr.Zero || foreground == Handle || !IsWindow(foreground)) return;
             GetWindowThreadProcessId(foreground, out var pid);
             if (pid != (uint)Environment.ProcessId) targetWindow = foreground;
         };
@@ -126,11 +131,30 @@ internal sealed class KeyboardForm : Form
         panel.Controls.Add(button);
     }
 
+    private bool FocusTargetWindow()
+    {
+        if (targetWindow == IntPtr.Zero || !IsWindow(targetWindow)) return false;
+        var targetThread = GetWindowThreadProcessId(targetWindow, out _);
+        var currentThread = GetCurrentThreadId();
+        var attached = targetThread != 0 && targetThread != currentThread
+            && AttachThreadInput(currentThread, targetThread, true);
+        try
+        {
+            BringWindowToTop(targetWindow);
+            var focused = SetForegroundWindow(targetWindow);
+            SetFocus(targetWindow);
+            return focused || GetForegroundWindow() == targetWindow;
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(currentThread, targetThread, false);
+        }
+    }
+
     private void SendText(string value)
     {
         if (targetWindow == IntPtr.Zero) { status.Text = "Click the target app first, then click a key here."; return; }
-        SetForegroundWindow(targetWindow);
-        Thread.Sleep(40);
+        if (!FocusTargetWindow()) { status.Text = "Could not focus the target app. Click its text field, then try again."; return; }
         var inputs = new List<INPUT>();
         foreach (char c in value)
         {
@@ -144,7 +168,7 @@ internal sealed class KeyboardForm : Form
     private void SendVirtualKey(ushort key)
     {
         if (targetWindow == IntPtr.Zero) return;
-        SetForegroundWindow(targetWindow);
+        if (!FocusTargetWindow()) { status.Text = "Could not focus the target app."; return; }
         var inputs = new[]
         {
             new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wVk = key } } },
